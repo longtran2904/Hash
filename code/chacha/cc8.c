@@ -31,14 +31,12 @@ void PrintBlock(u8* block)
 #include "chacha8.c"
 #include "cc8_sse.c"
 #include "cc8_sse_unroll.c"
-#include "cc8_sse_prefetch.c"
 
 typedef b32 HashFunc(void* data, u32 length, u8* key, u64 iv, u8* cipher);
 
 #define HASH_FUNCS(X) \
     X(chacha8, BASE) \
     X(cc8_sse,  SSE) \
-    X(cc8_sse_prefetch, SSE_PREFETCH) \
     X(cc8_sse_unroll, SSE_UNROLL) \
 
 #define HFUNC(func, ...) func,
@@ -217,7 +215,7 @@ neverinline void TestAllHash(String data, u8* cipher, i32 sampleCount)
         }
         
         f64 avg = DivF64(time2 - time1, 2);
-        Outf(" %c %06.3f GiB/s", i ? '|' : ' ', DivF64(sampleCount * data.size, avg * 1000));
+        Outf(" %c %.3f GiB/s", i ? '|' : ' ', DivF64(sampleCount * data.size, avg * 1000));
     }
 }
 
@@ -277,7 +275,7 @@ int main(void)
         for (u64 i = 0; i < HASH_COUNT; ++i)
         {
             Outf(i ? " | " : "            ");
-            Outf("%-12s", names[i]);
+            Outf("%-11s", names[i]);
         }
         Outf("\n");
         
