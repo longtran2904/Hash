@@ -5,12 +5,12 @@
 #define USE_PRIME 0
 #endif
 
-#ifndef USE_CHAINING
-#define USE_CHAINING 1
+#ifndef CHAINING
+#define CHAINING 1
 #endif
 
-#ifndef STORE_32
-#define STORE_32 0
+#ifndef TAGGING
+#define TAGGING 0
 #endif
 
 #define _CRT_SECURE_NO_DEPRECATE
@@ -1326,7 +1326,7 @@ void FreeTxtFile(void)
 }
 
 //~ long: External Chaining
-#if USE_CHAINING
+#if CHAINING
 
 typedef struct CHAIN CHAIN;
 struct CHAIN {
@@ -1412,7 +1412,7 @@ f64 CountQuality(void)
 
 typedef struct {
     const u8* key;
-#if STORE_32
+#if TAGGING
     u32 hash32;
 #endif
 } ITEM;
@@ -1471,7 +1471,7 @@ b32 Lookup(const u8* key, u32 len, HASH_FUNC* hash_func, b32 add)
     u32 step = 0;
     while (g_table[hash].key != 0)
     {
-#if STORE_32
+#if TAGGING
         if (g_table[hash].hash32 == hash32)
             return 1;
 #endif
@@ -1493,7 +1493,7 @@ b32 Lookup(const u8* key, u32 len, HASH_FUNC* hash_func, b32 add)
     if (add)
     {
         g_table[hash].key = key;
-#if STORE_32
+#if TAGGING
         g_table[hash].hash32 = hash32;
 #endif
     }
@@ -1707,7 +1707,7 @@ int main(int argc, char** argv)
 			"  /q   Hash function quality\n");
     
 	ReadTxtFile(file_name, is_ip, is_aligned);
-	SetTableSize(table_bits, is_collisions ? TABULATE_STEPS >> USE_CHAINING : 1);
+	SetTableSize(table_bits, is_collisions ? TABULATE_STEPS >> CHAINING : 1);
 	printf("%d lines read\n"  "%u elements in the table (%d bits)\n",
            g_lines_count, g_table_size, NextLog2(g_table_size));
 	AllocateHashTable();
