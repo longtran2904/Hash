@@ -90,12 +90,12 @@ del *.exe > NUL 2> NUL
 del *.dll > NUL 2> NUL
 del *.lib > NUL 2> NUL
 
-%compile% %opts% -DCHAINING=1 -DUSE_PRIME=0 -DTAGGING=0 %warns% %code%\table\hash_new.c %out%hash_ch.exe    %linker% %links%
-%compile% %opts% -DCHAINING=1 -DUSE_PRIME=1 -DTAGGING=0 %warns% %code%\table\hash_new.c %out%hash_ch_p.exe  %linker% %links%
-%compile% %opts% -DCHAINING=0 -DUSE_PRIME=0 -DTAGGING=0 %warns% %code%\table\hash_new.c %out%hash_oa.exe    %linker% %links%
-%compile% %opts% -DCHAINING=0 -DUSE_PRIME=1 -DTAGGING=0 %warns% %code%\table\hash_new.c %out%hash_oa_p.exe  %linker% %links%
-%compile% %opts% -DCHAINING=0 -DUSE_PRIME=0 -DTAGGING=1 %warns% %code%\table\hash_new.c %out%hash_oa_s.exe  %linker% %links%
-%compile% %opts% -DCHAINING=0 -DUSE_PRIME=1 -DTAGGING=1 %warns% %code%\table\hash_new.c %out%hash_oa_ps.exe %linker% %links%
+:: %compile% %opts% -DCHAINING=1 -DPRIME_SIZE=0 -DTAG32=0 %warns% %code%\hash.c %out%hash_ch.exe    %linker% %links%
+:: %compile% %opts% -DCHAINING=1 -DPRIME_SIZE=1 -DTAG32=0 %warns% %code%\hash.c %out%hash_ch_p.exe  %linker% %links%
+:: %compile% %opts% -DCHAINING=0 -DPRIME_SIZE=0 -DTAG32=0 %warns% %code%\hash.c %out%hash_oa.exe    %linker% %links%
+:: %compile% %opts% -DCHAINING=0 -DPRIME_SIZE=1 -DTAG32=0 %warns% %code%\hash.c %out%hash_oa_p.exe  %linker% %links%
+:: %compile% %opts% -DCHAINING=0 -DPRIME_SIZE=0 -DTAG32=1 %warns% %code%\hash.c %out%hash_oa_s.exe  %linker% %links%
+:: %compile% %opts% -DCHAINING=0 -DPRIME_SIZE=1 -DTAG32=1 %warns% %code%\hash.c %out%hash_oa_ps.exe %linker% %links%
 %compile% %opts% %warns% %code%\chacha\cc8.c %out%cc8.exe %linker% %links%
 
 :: --- Cleanup Build ----------------------------------------------------------

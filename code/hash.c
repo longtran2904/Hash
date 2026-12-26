@@ -1,16 +1,16 @@
 // (c) Peter Kankowski, 2008. http://www.strchr.com
 // Hash functions benchmark
 
-#ifndef USE_PRIME
-#define USE_PRIME 0
+#ifndef PRIME_SIZE
+#define PRIME_SIZE 0
 #endif
 
 #ifndef CHAINING
 #define CHAINING 1
 #endif
 
-#ifndef TAGGING
-#define TAGGING 0
+#ifndef TAG32
+#define TAG32 0
 #endif
 
 #define _CRT_SECURE_NO_DEPRECATE
@@ -1296,7 +1296,7 @@ void SetTableSize(u32 table_bits, u32 table_bits_factor)
     if (table_bits + sizeof(void *)/CHAR_BIT > sizeof(u32) * CHAR_BIT)
         Die("table too large (decrease the number of bits or use a 64-bit compiler)");
     
-#if USE_PRIME
+#if PRIME_SIZE
     // 1  2  4   8  16  32  64  128  256  512  1024  2048  4096  8192
     u32 closest_prime[] = {
         2, 2, 5, 11, 17, 37, 67, 131, 257, 521, 1031, 2053, 4099, 8209,
@@ -1364,7 +1364,7 @@ void InitHashTable(void)
 
 b32 Lookup(const u8* key, u32 len, HASH_FUNC* hash_func, b32 add)
 {
-#if USE_PRIME
+#if PRIME_SIZE
     u32 hash = hash_func(key, len) % g_table_size;
 #else
     u32 hash = hash_func(key, len) & g_table_size_mask;
@@ -1412,7 +1412,7 @@ f64 CountQuality(void)
 
 typedef struct {
     const u8* key;
-#if TAGGING
+#if TAG32
     u32 hash32;
 #endif
 } ITEM;
@@ -1459,7 +1459,7 @@ void PrintDist(void)
 b32 Lookup(const u8* key, u32 len, HASH_FUNC* hash_func, b32 add)
 {
     u32 hash32 = hash_func(key, len);
-#if USE_PRIME
+#if PRIME_SIZE
     u32 hash = hash32 % g_table_size;
 #else
     u32 hash = hash32 & g_table_size_mask;
@@ -1471,7 +1471,7 @@ b32 Lookup(const u8* key, u32 len, HASH_FUNC* hash_func, b32 add)
     u32 step = 0;
     while (g_table[hash].key != 0)
     {
-#if TAGGING
+#if TAG32
         if (g_table[hash].hash32 == hash32)
             return 1;
 #endif
@@ -1482,7 +1482,7 @@ b32 Lookup(const u8* key, u32 len, HASH_FUNC* hash_func, b32 add)
         g_collisions++;
         
         step++;
-#if USE_PRIME
+#if PRIME_SIZE
         hash = (hash + step) % g_table_size;
 #else
         hash = (hash + step) & g_table_size_mask;
@@ -1493,7 +1493,7 @@ b32 Lookup(const u8* key, u32 len, HASH_FUNC* hash_func, b32 add)
     if (add)
     {
         g_table[hash].key = key;
-#if TAGGING
+#if TAG32
         g_table[hash].hash32 = hash32;
 #endif
     }
