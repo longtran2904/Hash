@@ -315,32 +315,35 @@ neverinline void StressTest(String data, u64 iv, i32 hash, u8* cipher)
     func(data.str, (u32)data.size, testKey, iv, cipher);
 }
 
-neverinline void TestAllHash(String data, u8* cipher, i32 sampleCount)
+#define GIB_OVER_MICRO DivF64(GiB(1), MB(1)) // NOTE(long): MB and _not_ MiB
+#define SIZE_PER_TEST ((u64)MiB(512))
+#define MAX_TEST_SIZE MiB(64)
+#define RUN_COUNT 8
+
+neverinline void TestAllHash(String data, u8* cipher, u64* outTimes)
 {
+    u64 sampleCount = SIZE_PER_TEST / data.size;
+    
     for (i32 i = 0; i < HASH_COUNT; ++i)
     {
         u64 time1 = 0;
         TIME_BLOCK_US(duration, time1 = duration)
-        {
-            for (i32 sample = 0; sample < sampleCount; ++sample)
+            for (u64 sample = 0; sample < sampleCount; ++sample)
                 StressTest(data, 0x218268cfd531da1a, i, cipher);
-        }
         
         u64 time2 = 0;
         TIME_BLOCK_US(duration, time2 = duration)
-        {
-            for (i32 sample = 0; sample < sampleCount * 2; ++sample)
+            for (u64 sample = 0; sample < sampleCount * 2; ++sample)
                 StressTest(data, 0x218268cfd531da1a, i, cipher);
-        }
         
-        f64 avg = DivF64(time2 - time1, 2);
-        Outf(" %c %.3f GiB/s", i ? '|' : ' ', DivF64(sampleCount * data.size, avg * 1000));
+        outTimes[i] += time2 - time1;
+        Outf("=");
     }
 }
 
 int main(void)
 {
-    Arena* arena = ArenaReserve(MiB(512), 64, 0);
+    Arena* arena = ArenaReserve(MAX_TEST_SIZE << 2, 64, 0);
     LT_Ctx ctx = {0};
     
     Outf("\n------------------------------CONTEXT------------------------------\n");
@@ -385,35 +388,53 @@ int main(void)
         }
     }
     
+    local const i32 sizes[] = {
+        MiB(64), MiB(16),
+        MiB(2), KiB(256),
+        KiB(64), KiB(4),
+    };
+    u64 samples[ArrayCount(sizes)][HASH_COUNT] = {0};
+    
     Outf("\n-----------------------------BENCHMARK-----------------------------\n");
     {
-#define MAX_TEST_SIZE MiB(128)
         String data = ZeroStr;
         u8* cipher = 0;
         
         Outf("Initializing %.2f MiB of test data...", DivF64(MAX_TEST_SIZE, MiB(1)));
-        TIME_BLOCK(duration, Outf(" %.3fs\n", (f64)duration/1000.))
+        TIME_BLOCK(duration, Outf(" %.3fs\n", DivF64(duration, 1000)))
         {
             data = InitTest(arena, MAX_TEST_SIZE);
             cipher = PushArray(arena, u8, MAX_TEST_SIZE);
         }
         
-        u64 sizes[] = {
-            MiB(64), MiB(16),
-            MiB(2), KiB(256),
-            KiB(64), KiB(4),
-        };
+        Outf("Timing %d functions across %d buffer sizes over %d runs\n", HASH_COUNT, ArrayCount(sizes), RUN_COUNT);
         
-        const i32 samples[] = {
-            5, 10,
-            100, 100,
-            1000, 1000,
-        };
-        
-        StaticAssert(ArrayCount(sizes) == ArrayCount(samples));
-        
+        //- long: Sampling
+        TIME_BLOCK(total, Outf("Total: %.3fs\n", DivF64(total, 1000)))
+        {
+            for (i32 run = 0; run < RUN_COUNT; ++run)
+            {
+                Outf("  Run %d/%d [", run+1, RUN_COUNT);
+                
+                TIME_BLOCK(duration, Outf("] %.3fs\n", DivF64(duration, 1000)))
+                {
+                    for (i32 i = 0; i < ArrayCount(sizes); ++i)
+                    {
+                        i32 size = sizes[i];
+                        CopyMem(cipher, data.str, size);
+                        
+                        data.size = size;
+                        TestAllHash(data, cipher, samples[i]);
+                    }
+                }
+            }
+        }
+    }
+    
+    Outf("\n------------------------------RESULTS------------------------------\n");
+    {
         //- long: Header
-        for (u64 i = 0; i < HASH_COUNT; ++i)
+        for (i32 i = 0; i < HASH_COUNT; ++i)
         {
             Outf(i ? " | " : "            ");
             Outf("%-11s", names[i]);
@@ -421,17 +442,20 @@ int main(void)
         Outf("\n");
         
         //- long: Body
-        for (u64 i = 0; i < ArrayCount(sizes); ++i)
+        for (i32 i = 0; i < ArrayCount(sizes); ++i)
         {
-            u64 size = sizes[i];
+            i32 size = sizes[i];
             if (size >= MiB(1))
-                Outf("[%-3llu MiB]", size / MiB(1));
+                Outf("[%-3d MiB]", size / MiB(1));
             else
-                Outf("[%-3llu KiB]", size / KiB(1));
+                Outf("[%-3d KiB]", size / KiB(1));
             
-            CopyMem(cipher, data.str, size);
-            data.size = size;
-            TestAllHash(data, cipher, samples[i]);
+            for (i32 hash = 0; hash < HASH_COUNT; ++hash)
+            {
+                f64 total = (f64)samples[i][hash] * GIB_OVER_MICRO;
+                Outf(" %c %.3f GiB/s", hash ? '|' : ' ', DivF64(SIZE_PER_TEST * RUN_COUNT, total));
+            }
+            
             Outf("\n");
         }
     }
