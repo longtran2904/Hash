@@ -1,7 +1,7 @@
 #include <immintrin.h>
 
-#define  LOAD128(p) _mm_load_si128((const __m128i *)(p))
-#define STORE128(p, v) _mm_store_si128((__m128i *)(p), (v))
+#define  LOAD128(p) _mm_load_si128((const __m128i*)(p))
+#define STORE128(p, v) _mm_store_si128((__m128i*)(p), (v))
 
 b32 cc8_sse_unroll(void* data, u32 length, u8* key, u64 iv, u8* cipher)
 {

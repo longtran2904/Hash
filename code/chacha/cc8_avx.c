@@ -1,8 +1,8 @@
 #include <immintrin.h>
 
-#define TWICE128(x) _mm256_set_m128i((x), (x))
-#define  LOAD256(p) _mm256_loadu_si256((const __m256i *)(p))
-#define STORE256(p, v) _mm256_storeu_si256((__m256i *)(p), (v))
+#define BCAST256(p   ) _mm256_broadcastsi128_si256(_mm_loadu_si128((const __m128i*)(p)))
+#define  LOAD256(p   ) _mm256_loadu_si256((const __m256i*)(p))
+#define STORE256(p, v) _mm256_store_si256((__m256i*)(p), (v))
 
 b32 cc8_avx(void* data, u32 length, u8* key, u64 iv, u8* cipher)
 {
@@ -16,14 +16,11 @@ b32 cc8_avx(void* data, u32 length, u8* key, u64 iv, u8* cipher)
     // Row 3 | counter  | counter  | IV       | IV
     
     // 16 bytes for the constant
-    __m128i j0_ = LOAD128(sigma);
-    __m256i j0 = TWICE128(j0_);
+    __m256i j0 = BCAST256(sigma);
     
     // 32 bytes for the key
-    __m128i j1_ = LOAD128(key +  0);
-    __m128i j2_ = LOAD128(key + 16);
-    __m256i j1 = TWICE128(j1_);
-    __m256i j2 = TWICE128(j2_);
+    __m256i j1 = BCAST256(key +  0);
+    __m256i j2 = BCAST256(key + 16);
     
     // 8 bytes for the counter + 8 bytes for the initialization vector
     __m256i  j3 = _mm256_set_epi64x(iv, 1, iv, 0);
@@ -69,15 +66,27 @@ b32 cc8_avx(void* data, u32 length, u8* key, u64 iv, u8* cipher)
         x2 = ADD256(x2, j2);
         x3 = ADD256(x3, j3);
         
-        __m256i a0 = _mm256_permute2x128_si256(x0, x1, 0x20); // block A, row 0-1
-        __m256i a1 = _mm256_permute2x128_si256(x2, x3, 0x20); // block A, row 2-3
-        __m256i b0 = _mm256_permute2x128_si256(x0, x1, 0x31); // block B, row 0-1
-        __m256i b1 = _mm256_permute2x128_si256(x2, x3, 0x31); // block B, row 2-3
+#define PERM256(a, b, i) _mm256_permute2x128_si256((a), (b), (i))
+#define SWIZZLEBLOCK256(a, b, c, d) Stmnt(__m256i a0 = PERM256(a, b, 0x20); \
+                                          __m256i a1 = PERM256(c, d, 0x20); \
+                                          __m256i b0 = PERM256(a, b, 0x31); \
+                                          __m256i b1 = PERM256(c, d, 0x31); \
+                                          a = a0; b = a1; c = b0; d = b1)
         
-        __m256i v0 = XOR256(a0, LOAD256(src +  0));
-        __m256i v1 = XOR256(a1, LOAD256(src + 32));
-        __m256i v2 = XOR256(b0, LOAD256(src + 64));
-        __m256i v3 = XOR256(b1, LOAD256(src + 96));
+        // Before: x0 = [ Row 0 Block A | Row 0 Block B ]
+        //         x1 = [ Row 1 Block A | Row 1 Block B ]
+        //         x2 = [ Row 2 Block A | Row 2 Block B ]
+        //         x3 = [ Row 3 Block A | Row 4 Block B ]
+        SWIZZLEBLOCK256(x0, x1, x2, x3);
+        // After:  x0 = [ Row 0 Block A | Row 1 Block A ]
+        //         x1 = [ Row 2 Block A | Row 3 Block A ]
+        //         x2 = [ Row 0 Block B | Row 1 Block B ]
+        //         x3 = [ Row 2 Block B | Row 3 Block B ]
+        
+        __m256i v0 = XOR256(x0, LOAD256(src +  0));
+        __m256i v1 = XOR256(x1, LOAD256(src + 32));
+        __m256i v2 = XOR256(x2, LOAD256(src + 64));
+        __m256i v3 = XOR256(x3, LOAD256(src + 96));
         
         STORE256(dst +  0, v0);
         STORE256(dst + 32, v1);

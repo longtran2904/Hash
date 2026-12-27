@@ -1,96 +1,11 @@
 #include <immintrin.h>
 
-#define  LOAD128(p) _mm_load_si128((const __m128i *)(p))
-#define STORE128(p, v) _mm_store_si128((__m128i *)(p), (v))
+#define  LOAD128(p) _mm_load_si128((const __m128i*)(p))
+#define STORE128(p, v) _mm_store_si128((__m128i*)(p), (v))
 
 b32 cc8_sse(void* data, u32 length, u8* key, u64 iv, u8* cipher)
 {
     if (!length || (length % 64)) return 0;
-    
-#if 0
-    for (i32 round = 8; round > 0; round -= 2)
-    {
-        x0 += x4;
-        x1 += x5;
-        x2 += x6;
-        x3 += x7;
-        
-        x12 = rotl32(x12 ^ x0, 16);
-        x13 = rotl32(x13 ^ x1, 16);
-        x14 = rotl32(x14 ^ x2, 16);
-        x15 = rotl32(x15 ^ x3, 16);
-        
-        x8 += x12;
-        x9 += x13;
-        x10 += x14;
-        x11 += x15;
-        
-        x4 = rotl32(x4 ^ x8, 12);
-        x5 = rotl32(x5 ^ x9, 12);
-        x6 = rotl32(x6 ^ x10, 12);
-        x7 = rotl32(x7 ^ x11, 12);
-        
-        x0 += x4;
-        x1 += x5;
-        x2 += x6;
-        x3 += x7;
-        
-        x12 = rotl32(x12 ^ x0, 8);
-        x13 = rotl32(x13 ^ x1, 8);
-        x14 = rotl32(x14 ^ x2, 8);
-        x15 = rotl32(x15 ^ x3, 8);
-        
-        x8 += x12;
-        x9 += x13;
-        x10 += x14;
-        x11 += x15;
-        
-        x4 = rotl32(x4 ^ x8, 7);
-        x5 = rotl32(x5 ^ x9, 7);
-        x6 = rotl32(x6 ^ x10, 7);
-        x7 = rotl32(x7 ^ x11, 7);
-        
-        x0 += x5;
-        x1 += x6;
-        x2 += x7;
-        x3 += x4;
-        
-        x15 = rotl32(x15 ^ x0, 16);
-        x12 = rotl32(x12 ^ x1, 16);
-        x13 = rotl32(x13 ^ x2, 16);
-        x14 = rotl32(x14 ^ x3, 16);
-        
-        x10 += x15;
-        x11 += x12;
-        x8 += x13;
-        x9 += x14;
-        
-        x5 = rotl32(x5 ^ x10, 12);
-        x6 = rotl32(x6 ^ x11, 12);
-        x7 = rotl32(x7 ^ x8, 12);
-        x4 = rotl32(x4 ^ x9, 12);
-        
-        x0 += x5;
-        x1 += x6;
-        x2 += x7;
-        x3 += x4;
-        
-        x15 = rotl32(x15 ^ x0, 8);
-        x12 = rotl32(x12 ^ x1, 8);
-        x13 = rotl32(x13 ^ x2, 8);
-        x14 = rotl32(x14 ^ x3, 8);
-        
-        x10 += x15;
-        x11 += x12;
-        x8 += x13;
-        x9 += x14;
-        
-        x5 = rotl32(x5 ^ x10, 7);
-        x6 = rotl32(x6 ^ x11, 7);
-        x7 = rotl32(x7 ^ x8, 7);
-        x4 = rotl32(x4 ^ x9, 7);
-    }
-#endif
     
     // Each block starts as a 4x4 grid of 32-bit words:
     //       |  Col 0   |  Col 1   |  Col 2   |  Col 3
