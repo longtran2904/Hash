@@ -39,42 +39,30 @@ b32 cc8_sse_unroll(void* data, u32 length, u8* key, u64 iv, u8* cipher)
 #define ROT128(x, n) _mm_or_si128(_mm_slli_epi32(x, n), _mm_srli_epi32(x, (32 - (n)) & 31));
 #define XOR128(a, b) _mm_xor_si128(a, b)
         
-#define QUARTERROUND256(a0, b0, c0, d0, a1, b1, c1, d1) \
-    Stmnt(a0 = ADD128(a0, b0); \
-          a1 = ADD128(a1, b1); \
-          d0 = ROT128(XOR128(d0, a0), 16); \
-          d1 = ROT128(XOR128(d1, a1), 16); \
-          c0 = ADD128(c0, d0); \
-          c1 = ADD128(c1, d1); \
-          b0 = ROT128(XOR128(b0, c0), 12); \
-          b1 = ROT128(XOR128(b1, c1), 12); \
-          a0 = ADD128(a0, b0); \
-          a1 = ADD128(a1, b1); \
-          d0 = ROT128(XOR128(d0, a0),  8); \
-          d1 = ROT128(XOR128(d1, a1),  8); \
-          c0 = ADD128(c0, d0); \
-          c1 = ADD128(c1, d1); \
-          b0 = ROT128(XOR128(b0, c0),  7); \
-          b1 = ROT128(XOR128(b1, c1),  7))
+#define QUARTERROUND128(a, b, c, d) Stmnt(a = ADD128(a, b); d = ROT128(XOR128(d, a), 16); \
+                                          c = ADD128(c, d); b = ROT128(XOR128(b, c), 12); \
+                                          a = ADD128(a, b); d = ROT128(XOR128(d, a),  8); \
+                                          c = ADD128(c, d); b = ROT128(XOR128(b, c),  7))
         
 #define LEFT1 _MM_SHUFFLE(0, 3, 2, 1)
 #define LEFT2 _MM_SHUFFLE(1, 0, 3, 2)
 #define LEFT3 _MM_SHUFFLE(2, 1, 0, 3)
 #define SHUF128(x, l) _mm_shuffle_epi32(x, l)
-#define SWIZZLE256(a0, b0, c0, a1, b1, c1) \
-    Stmnt(a0 = SHUF128(a0, LEFT1); \
-          b0 = SHUF128(b0, LEFT2); \
-          c0 = SHUF128(c0, LEFT3); \
-          a1 = SHUF128(a1, LEFT1); \
-          b1 = SHUF128(b1, LEFT2); \
-          c1 = SHUF128(c1, LEFT3))
+#define SWIZZLE128(a, b, c) Stmnt(a = SHUF128(a, LEFT1); \
+                                  b = SHUF128(b, LEFT2); \
+                                  c = SHUF128(c, LEFT3))
         
         for (i32 round = 8; round > 0; round -= 2)
         {
-            QUARTERROUND256(x0, x1, x2, x3, x4, x5, x6, x7);
-            SWIZZLE256(x1, x2, x3, x5, x6, x7);
-            QUARTERROUND256(x0, x1, x2, x3, x4, x5, x6, x7);
-            SWIZZLE256(x3, x2, x1, x7, x6, x5);
+            QUARTERROUND128(x0, x1, x2, x3);
+            QUARTERROUND128(x4, x5, x6, x7);
+            SWIZZLE128(x1, x2, x3);
+            SWIZZLE128(x5, x6, x7);
+            
+            QUARTERROUND128(x0, x1, x2, x3);
+            QUARTERROUND128(x4, x5, x6, x7);
+            SWIZZLE128(x3, x2, x1);
+            SWIZZLE128(x7, x6, x5);
         }
         
         x0 = ADD128(x0, j0); x4 = ADD128(x4, j0);

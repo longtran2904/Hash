@@ -31,6 +31,7 @@ void PrintBlock(u8* block)
 #include "chacha8.c"
 #include "cc8_sse.c"
 #include "cc8_sse_unroll.c"
+#include "cc8_avx.c"
 
 typedef b32 HashFunc(void* data, u32 length, u8* key, u64 iv, u8* cipher);
 
@@ -38,6 +39,7 @@ typedef b32 HashFunc(void* data, u32 length, u8* key, u64 iv, u8* cipher);
     X(chacha8, BASE) \
     X(cc8_sse,  SSE) \
     X(cc8_sse_unroll, SSE_UNROLL) \
+    X(cc8_avx, AVX) \
 
 #define HFUNC(func, ...) func,
 global HashFunc* funcs[] = {
