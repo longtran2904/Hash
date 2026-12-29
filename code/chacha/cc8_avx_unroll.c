@@ -4,7 +4,7 @@
 #define  LOAD256(p   ) _mm256_loadu_si256((const __m256i*)(p))
 #define STORE256(p, v) _mm256_store_si256((__m256i*)(p), (v))
 
-b32 cc8_avx_unroll(void* data, u32 length, u8* key, u64 iv, u8* cipher)
+b32 cc8_avx_x2(void* data, u32 length, u8* key, u64 iv, u8* cipher)
 {
     if (!length || (length % 256)) return 0;
     
@@ -72,11 +72,11 @@ b32 cc8_avx_unroll(void* data, u32 length, u8* key, u64 iv, u8* cipher)
         x3 = ADD256(x3, j3); x7 = ADD256(x7, j4);
         
 #define PERM256(a, b, i) _mm256_permute2x128_si256((a), (b), (i))
-#define SWIZZLEBLOCK256(a, b, c, d) Stmnt(__m256i a0 = PERM256(a, b, 0x20); \
-                                          __m256i a1 = PERM256(c, d, 0x20); \
-                                          __m256i b0 = PERM256(a, b, 0x31); \
-                                          __m256i b1 = PERM256(c, d, 0x31); \
-                                          a = a0; b = a1; c = b0; d = b1)
+#define SWIZZLEBLOCK256(a, b, c, d) Stmnt(__m256i _a0 = PERM256(a, b, 0x20); \
+                                          __m256i _a1 = PERM256(c, d, 0x20); \
+                                          __m256i _b0 = PERM256(a, b, 0x31); \
+                                          __m256i _b1 = PERM256(c, d, 0x31); \
+                                          a = _a0; b = _a1; c = _b0; d = _b1)
         
         // Before: x0 = [ Row 0 Block A | Row 0 Block B ]
         //         x1 = [ Row 1 Block A | Row 1 Block B ]
@@ -109,6 +109,91 @@ b32 cc8_avx_unroll(void* data, u32 length, u8* key, u64 iv, u8* cipher)
         
         j3 = ADD256(j3, inc);
         j4 = ADD256(j4, inc);
+    }
+    
+    return 1;
+}
+
+b32 cc8_avx_x4(void* data, u32 length, u8* key, u64 iv, u8* cipher)
+{
+    if (!length || (length % 512)) return 0;
+    
+    __m256i si = BCAST256(sigma);
+    __m256i k0 = BCAST256(key +  0);
+    __m256i k1 = BCAST256(key + 16);
+    
+    __m256i j0 = _mm256_set_epi64x(iv, 1, iv, 0);
+    __m256i j1 = _mm256_set_epi64x(iv, 3, iv, 2);
+    __m256i j2 = _mm256_set_epi64x(iv, 5, iv, 4);
+    __m256i j3 = _mm256_set_epi64x(iv, 7, iv, 6);
+    
+    u8* src = data;
+    u8* dst = cipher;
+    __m256i step = _mm256_set_epi64x(0, 8, 0, 8);
+    
+    for (u8* opl = src + length; src < opl; src += 512, dst += 512)
+    {
+#define SET4x8(a, b, c, d, counter) \
+    __m256i a = si; \
+    __m256i b = k0; \
+    __m256i c = k1; \
+    __m256i d = counter;
+        
+        SET4x8(a0, a1, a2, a3, j0);
+        SET4x8(b0, b1, b2, b3, j1);
+        SET4x8(c0, c1, c2, c3, j2);
+        SET4x8(d0, d1, d2, d3, j3);
+        
+        for (i32 round = 8; round > 0; round -= 2)
+        {
+            QUARTERROUND256(a0, a1, a2, a3);
+            QUARTERROUND256(b0, b1, b2, b3);
+            QUARTERROUND256(c0, c1, c2, c3);
+            QUARTERROUND256(d0, d1, d2, d3);
+            
+            SWIZZLE256(a1, a2, a3);
+            SWIZZLE256(b1, b2, b3);
+            SWIZZLE256(c1, c2, c3);
+            SWIZZLE256(d1, d2, d3);
+            
+            QUARTERROUND256(a0, a1, a2, a3);
+            QUARTERROUND256(b0, b1, b2, b3);
+            QUARTERROUND256(c0, c1, c2, c3);
+            QUARTERROUND256(d0, d1, d2, d3);
+            
+            SWIZZLE256(a3, a2, a1);
+            SWIZZLE256(b3, b2, b1);
+            SWIZZLE256(c3, c2, c1);
+            SWIZZLE256(d3, d2, d1);
+        }
+        
+#define ADD4x8(a, b, c, d, counter) Stmnt(a = ADD256(a, si); \
+                                          b = ADD256(b, k0); \
+                                          c = ADD256(c, k1); \
+                                          d = ADD256(d, counter))
+        ADD4x8(a0, a1, a2, a3, j0);
+        ADD4x8(b0, b1, b2, b3, j1);
+        ADD4x8(c0, c1, c2, c3, j2);
+        ADD4x8(d0, d1, d2, d3, j3);
+        
+        SWIZZLEBLOCK256(a0, a1, a2, a3);
+        SWIZZLEBLOCK256(b0, b1, b2, b3);
+        SWIZZLEBLOCK256(c0, c1, c2, c3);
+        SWIZZLEBLOCK256(d0, d1, d2, d3);
+        
+#define ENC4x8(a, b, c, d, src, dst) Stmnt(STORE256((dst) +  0, XOR256(a, LOAD256((src) +  0))); \
+                                           STORE256((dst) + 32, XOR256(b, LOAD256((src) + 32))); \
+                                           STORE256((dst) + 64, XOR256(c, LOAD256((src) + 64))); \
+                                           STORE256((dst) + 96, XOR256(d, LOAD256((src) + 96))))
+        ENC4x8(a0, a1, a2, a3, src +   0, dst +   0);
+        ENC4x8(b0, b1, b2, b3, src + 128, dst + 128);
+        ENC4x8(c0, c1, c2, c3, src + 256, dst + 256);
+        ENC4x8(d0, d1, d2, d3, src + 384, dst + 384);
+        
+        j0 = ADD256(j0, step);
+        j1 = ADD256(j1, step);
+        j2 = ADD256(j2, step);
+        j3 = ADD256(j3, step);
     }
     
     return 1;

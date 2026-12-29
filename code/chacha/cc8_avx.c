@@ -67,11 +67,11 @@ b32 cc8_avx(void* data, u32 length, u8* key, u64 iv, u8* cipher)
         x3 = ADD256(x3, j3);
         
 #define PERM256(a, b, i) _mm256_permute2x128_si256((a), (b), (i))
-#define SWIZZLEBLOCK256(a, b, c, d) Stmnt(__m256i a0 = PERM256(a, b, 0x20); \
-                                          __m256i a1 = PERM256(c, d, 0x20); \
-                                          __m256i b0 = PERM256(a, b, 0x31); \
-                                          __m256i b1 = PERM256(c, d, 0x31); \
-                                          a = a0; b = a1; c = b0; d = b1)
+#define SWIZZLEBLOCK256(a, b, c, d) Stmnt(__m256i _a0 = PERM256(a, b, 0x20); \
+                                          __m256i _a1 = PERM256(c, d, 0x20); \
+                                          __m256i _b0 = PERM256(a, b, 0x31); \
+                                          __m256i _b1 = PERM256(c, d, 0x31); \
+                                          a = _a0; b = _a1; c = _b0; d = _b1)
         
         // Before: x0 = [ Row 0 Block A | Row 0 Block B ]
         //         x1 = [ Row 1 Block A | Row 1 Block B ]
