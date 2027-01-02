@@ -1,9 +1,5 @@
 #include <immintrin.h>
 
-#define BCAST256(p   ) _mm256_broadcastsi128_si256(_mm_loadu_si128((const __m128i*)(p)))
-#define  LOAD256(p   ) _mm256_loadu_si256((const __m256i*)(p))
-#define STORE256(p, v) _mm256_store_si256((__m256i*)(p), (v))
-
 b32 cc8_avx_x2(void* data, u32 length, u8* key, u64 iv, u8* cipher)
 {
     if (!length || (length % 256)) return 0;
@@ -194,6 +190,117 @@ b32 cc8_avx_x4(void* data, u32 length, u8* key, u64 iv, u8* cipher)
         j1 = ADD256(j1, step);
         j2 = ADD256(j2, step);
         j3 = ADD256(j3, step);
+    }
+    
+    return 1;
+}
+
+b32 cc8_avx_x8(void* data, u32 length, u8* key, u64 iv, u8* cipher)
+{
+    if (!length || (length % 1024)) return 0;
+    
+    __m256i si = BCAST256(sigma);
+    __m256i k0 = BCAST256(key +  0);
+    __m256i k1 = BCAST256(key + 16);
+    
+    __m256i j0 = _mm256_set_epi64x(iv,  1, iv,  0);
+    __m256i j1 = _mm256_set_epi64x(iv,  3, iv,  2);
+    __m256i j2 = _mm256_set_epi64x(iv,  5, iv,  4);
+    __m256i j3 = _mm256_set_epi64x(iv,  7, iv,  6);
+    __m256i j4 = _mm256_set_epi64x(iv,  9, iv,  8);
+    __m256i j5 = _mm256_set_epi64x(iv, 11, iv, 10);
+    __m256i j6 = _mm256_set_epi64x(iv, 13, iv, 12);
+    __m256i j7 = _mm256_set_epi64x(iv, 15, iv, 14);
+    
+    u8* src = data;
+    u8* dst = cipher;
+    __m256i step = _mm256_set_epi64x(0, 16, 0, 16);
+    
+    for (u8* opl = src + length; src < opl; src += 1024, dst += 1024)
+    {
+        SET4x8(a0, a1, a2, a3, j0);
+        SET4x8(b0, b1, b2, b3, j1);
+        SET4x8(c0, c1, c2, c3, j2);
+        SET4x8(d0, d1, d2, d3, j3);
+        SET4x8(e0, e1, e2, e3, j4);
+        SET4x8(f0, f1, f2, f3, j5);
+        SET4x8(g0, g1, g2, g3, j6);
+        SET4x8(h0, h1, h2, h3, j7);
+        
+        for (i32 round = 8; round > 0; round -= 2)
+        {
+            QUARTERROUND256(a0, a1, a2, a3);
+            QUARTERROUND256(b0, b1, b2, b3);
+            QUARTERROUND256(c0, c1, c2, c3);
+            QUARTERROUND256(d0, d1, d2, d3);
+            QUARTERROUND256(e0, e1, e2, e3);
+            QUARTERROUND256(f0, f1, f2, f3);
+            QUARTERROUND256(g0, g1, g2, g3);
+            QUARTERROUND256(h0, h1, h2, h3);
+            
+            SWIZZLE256(a1, a2, a3);
+            SWIZZLE256(b1, b2, b3);
+            SWIZZLE256(c1, c2, c3);
+            SWIZZLE256(d1, d2, d3);
+            SWIZZLE256(e1, e2, e3);
+            SWIZZLE256(f1, f2, f3);
+            SWIZZLE256(g1, g2, g3);
+            SWIZZLE256(h1, h2, h3);
+            
+            QUARTERROUND256(a0, a1, a2, a3);
+            QUARTERROUND256(b0, b1, b2, b3);
+            QUARTERROUND256(c0, c1, c2, c3);
+            QUARTERROUND256(d0, d1, d2, d3);
+            QUARTERROUND256(e0, e1, e2, e3);
+            QUARTERROUND256(f0, f1, f2, f3);
+            QUARTERROUND256(g0, g1, g2, g3);
+            QUARTERROUND256(h0, h1, h2, h3);
+            
+            SWIZZLE256(a3, a2, a1);
+            SWIZZLE256(b3, b2, b1);
+            SWIZZLE256(c3, c2, c1);
+            SWIZZLE256(d3, d2, d1);
+            SWIZZLE256(e3, e2, e1);
+            SWIZZLE256(f3, f2, f1);
+            SWIZZLE256(g3, g2, g1);
+            SWIZZLE256(h3, h2, h1);
+        }
+        
+        ADD4x8(a0, a1, a2, a3, j0);
+        ADD4x8(b0, b1, b2, b3, j1);
+        ADD4x8(c0, c1, c2, c3, j2);
+        ADD4x8(d0, d1, d2, d3, j3);
+        ADD4x8(e0, e1, e2, e3, j4);
+        ADD4x8(f0, f1, f2, f3, j5);
+        ADD4x8(g0, g1, g2, g3, j6);
+        ADD4x8(h0, h1, h2, h3, j7);
+        
+        SWIZZLEBLOCK256(a0, a1, a2, a3);
+        SWIZZLEBLOCK256(b0, b1, b2, b3);
+        SWIZZLEBLOCK256(c0, c1, c2, c3);
+        SWIZZLEBLOCK256(d0, d1, d2, d3);
+        SWIZZLEBLOCK256(e0, e1, e2, e3);
+        SWIZZLEBLOCK256(f0, f1, f2, f3);
+        SWIZZLEBLOCK256(g0, g1, g2, g3);
+        SWIZZLEBLOCK256(h0, h1, h2, h3);
+        
+        ENC4x8(a0, a1, a2, a3, src +   0, dst +   0);
+        ENC4x8(b0, b1, b2, b3, src + 128, dst + 128);
+        ENC4x8(c0, c1, c2, c3, src + 256, dst + 256);
+        ENC4x8(d0, d1, d2, d3, src + 384, dst + 384);
+        ENC4x8(e0, e1, e2, e3, src + 512, dst + 512);
+        ENC4x8(f0, f1, f2, f3, src + 640, dst + 640);
+        ENC4x8(g0, g1, g2, g3, src + 768, dst + 768);
+        ENC4x8(h0, h1, h2, h3, src + 896, dst + 896);
+        
+        j0 = ADD256(j0, step);
+        j1 = ADD256(j1, step);
+        j2 = ADD256(j2, step);
+        j3 = ADD256(j3, step);
+        j4 = ADD256(j4, step);
+        j5 = ADD256(j5, step);
+        j6 = ADD256(j6, step);
+        j7 = ADD256(j7, step);
     }
     
     return 1;

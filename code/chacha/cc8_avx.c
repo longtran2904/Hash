@@ -1,7 +1,7 @@
 #include <immintrin.h>
 
-#define BCAST256(p   ) _mm256_broadcastsi128_si256(_mm_loadu_si128((const __m128i*)(p)))
-#define  LOAD256(p   ) _mm256_loadu_si256((const __m256i*)(p))
+#define BCAST256(p   ) _mm256_broadcastsi128_si256(_mm_load_si128((const __m128i*)(p)))
+#define  LOAD256(p   )  _mm256_load_si256((const __m256i*)(p))
 #define STORE256(p, v) _mm256_store_si256((__m256i*)(p), (v))
 
 b32 cc8_avx(void* data, u32 length, u8* key, u64 iv, u8* cipher)
